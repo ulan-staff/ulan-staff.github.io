@@ -373,7 +373,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     <div class="panel act-notes" id="actNotes"></div>
     <div class="panel src">
       Очки: ответ в поддержке 1, закрытие тикета 1 и взятие 0,25 (один раз на тикет), шаблонный ответ 0,5; варн и мут 2, бан 3, удаление сообщения 1, снятие варна или мута и закрепы 0,5; опубликованный пост 3.
-      Статус по очкам в день в штате. Поддержка: от 10 работает, от 3 мало. Модерация: от 5 и от 1,5. Посты: от 2 и от 0,5. Если ролей несколько, берётся самый мягкий порог. Кто в штате меньше 12 часов, считается как полдня.
+      Статус по очкам в день в штате. Поддержка: от 10 работает, от 3 мало. Модерация: от 5 и от 1,5. Посты: от 2 и от 0,5. Если ролей несколько, берётся самый мягкий порог. Кто в штате меньше суток, считается как сутки.
     </div>
   </section>
 </main>
@@ -1137,7 +1137,12 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     const a = state.activity;
     const d = new Date(a.updatedAt * 1000);
     const name = (r) => (r.username ? "@" + r.username : r.name || "без ника");
-    const line = (r) => { const total = Math.round(r.points); return `${name(r)} — ${total} ${pointsWord(total)} (${String(r.perDay).replace(".", ",")} в день)`; };
+    const isNew = (r) => r.since && a.updatedAt - r.since < 86400;
+    const line = (r) => {
+      const total = Math.round(r.points);
+      const tail = isNew(r) ? "новенький, в команде меньше суток" : `${String(r.perDay).replace(".", ",")} в день`;
+      return `${name(r)} — ${total} ${pointsWord(total)} (${tail})`;
+    };
     const team = a.rows.filter((r) => r.cls !== "dir");
     const sorted = (k) => team.filter((r) => r.cls === k).sort((x, y) => y.points - x.points || y.perDay - x.perDay);
     const block = (title, rows) => (rows.length ? [title, ...rows.map(line), ""] : []);
