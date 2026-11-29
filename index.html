@@ -201,13 +201,25 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
 /* activity (bot data) */
 .act-meta { color: var(--muted); font-size: 13px; }
 .act-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.act-table { border-collapse: collapse; width: 100%; min-width: 860px; }
-.act-table th, .act-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.act-table { border-collapse: collapse; width: 100%; }
+.act-table th, .act-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.act-table .role { font-size: 12px; color: var(--fg); margin-top: 2px; }
+@media (max-width: 1000px) {
+  .act-table thead { display: none; }
+  .act-table, .act-table tbody, .act-table tr, .act-table td { display: block; width: 100%; }
+  .act-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .act-table tr:last-child { border-bottom: 0; }
+  .act-table td { border: 0; padding: 0; min-width: 0 !important; }
+  .act-table td.n { text-align: left; }
+  .act-table td.wide { grid-column: 1 / -1; }
+  .act-table td.st { grid-column: span 2; }
+  .act-table td[data-label]::before { content: attr(data-label); display: block; font-family: var(--f-body); font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+}
 .act-table tr:last-child td { border-bottom: 0; }
 .act-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; white-space: nowrap; }
 .act-table td.n, .act-table th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .act-table .sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.act-table td:first-child { min-width: 170px; }
+.act-table td:first-child { min-width: 150px; }
 .pill.na { background: var(--surface-2); color: var(--muted); }
 .act-notes { display: grid; gap: 10px; }
 .act-notes ul { margin: 4px 0 0; padding-left: 20px; }
@@ -238,6 +250,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
       <button type="button" data-p="month" aria-pressed="false">Месяц</button>
       <button type="button" data-p="all" aria-pressed="false">Всё время</button>
     </div>
+    <button type="button" class="btn" id="wordBtn" hidden>Отчёт в Word</button>
     <button type="button" class="btn primary" id="newReportBtn">+ Новый отчёт</button>
   </div>
 </header>
@@ -333,8 +346,8 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     <div class="act-table-wrap">
       <table class="act-table">
         <thead><tr>
-          <th>Сотрудник</th><th>Роли</th><th class="n">В штате</th><th class="n">Ответы</th><th class="n">Модерация</th><th class="n">Посты</th>
-          <th class="n">Очки</th><th class="n">В день</th><th>Последнее действие</th><th>Статус</th><th class="n">Зарплата</th><th>Сообщение</th>
+          <th>Сотрудник</th><th class="n">Ответы</th><th class="n">Модер.</th><th class="n">Посты</th>
+          <th class="n">В день</th><th>Последнее</th><th>Статус</th><th class="n">Зарплата</th><th></th>
         </tr></thead>
         <tbody id="actBody"></tbody>
       </table>
@@ -953,22 +966,21 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     );
     $("#actBody").replaceChildren(...a.rows.map((r) => {
       const url = tgUrl(r);
-      const who = h("td", {},
+      const who = h("td", { class: "wide" },
         h("div", { style: "font-weight:700" }, url ? h("a", { class: "tg", href: url, target: "_blank", rel: "noopener noreferrer", text: "@" + r.username }) : (r.username ? "@" + r.username : "—")),
-        h("div", { class: "sub", text: r.name }));
+        h("div", { class: "sub", text: r.name }),
+        h("div", { class: "role", text: r.roles.map((t) => ROLE_PREFIX[t] || t).join(", ") }),
+        h("div", { class: "sub", text: `в штате ${r.days.toFixed(1)} дн` }));
       return h("tr", {},
         who,
-        h("td", {}, r.roles.flatMap((t, i) => (i ? [h("br"), t] : [t]))),
-        h("td", { class: "n" }, fmtTs(r.since), h("div", { class: "sub", text: r.days.toFixed(1) + " дн" })),
-        h("td", { class: "n", text: String(r.support) }),
-        h("td", { class: "n", text: String(r.mod) }),
-        h("td", { class: "n", text: String(r.posts) }),
-        h("td", { class: "n", text: String(Math.round(r.points * 10) / 10) }),
-        h("td", { class: "n" }, h("b", { text: String(r.perDay) })),
-        h("td", { text: agoTs(r.lastAt) }),
-        h("td", {}, h("span", { class: "pill " + (r.cls === "dir" ? "na" : r.cls === "low" ? "ok" : r.cls), text: r.status })),
-        h("td", { class: "n pay", "data-id": r.id, text: "—" }),
-        h("td", {}, r.cls === "dir" ? h("span", { class: "src", text: "—" })
+        h("td", { class: "n", "data-label": "Ответы", text: String(r.support) }),
+        h("td", { class: "n", "data-label": "Модерация", text: String(r.mod) }),
+        h("td", { class: "n", "data-label": "Посты", text: String(r.posts) }),
+        h("td", { class: "n", "data-label": "Очков в день" }, h("b", { text: String(r.perDay) }), h("div", { class: "sub", text: `всего ${Math.round(r.points * 10) / 10}` })),
+        h("td", { "data-label": "Последнее", text: agoTs(r.lastAt) }),
+        h("td", { class: "st", "data-label": "Статус" }, h("span", { class: "pill " + (r.cls === "dir" ? "na" : r.cls === "low" ? "ok" : r.cls), text: r.status })),
+        h("td", { class: "n pay", "data-label": "Зарплата", "data-id": r.id, text: "—" }),
+        h("td", { class: "wide" }, r.cls === "dir" ? null
           : h("button", { type: "button", class: "btn small", onclick: () => openMessageSheet(r), text: "Написать" })));
     }));
     const list = (title, items, fmt) => h("div", {}, h("b", { text: title }), items.length ? h("ul", {}, items.map((x) => h("li", { text: fmt(x) }))) : h("div", { class: "src", text: "нет" }));
@@ -1017,6 +1029,86 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     openSheet(sheet);
   }
 
+  /* ---------- Word report for everyone (docx, library loaded on first click) ---------- */
+  const DOCX_URL = "https://cdn.jsdelivr.net/npm/docx@9.15.3/dist/index.iife.js";
+  const DOCX_SRI = "sha384-7RQr7shIQxpY5MCxz+1WEr7c87/32cetAdWsetOYnb6IYz/H/6OcuJGOiv+L3nCj";
+  let docxPromise = null;
+  function loadDocx() {
+    if (window.docx && window.docx.Packer) return Promise.resolve(window.docx);
+    if (!docxPromise) docxPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = DOCX_URL; sc.integrity = DOCX_SRI; sc.crossOrigin = "anonymous";
+      sc.onload = () => (window.docx && window.docx.Packer ? resolve(window.docx) : reject(new Error("no_docx")));
+      sc.onerror = () => { docxPromise = null; sc.remove(); reject(new Error("load_failed")); };
+      document.head.append(sc);
+    });
+    return docxPromise;
+  }
+  async function makeWordReport() {
+    const a = state.activity;
+    if (!a) { toast("Сначала введи пароль, чтобы открыть данные из бота."); return; }
+    const btn = $("#wordBtn");
+    btn.disabled = true; btn.textContent = "Собираю…";
+    try {
+      const D = await loadDocx();
+      const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, AlignmentType, PageOrientation } = D;
+      const { fund, out } = actPay(a.rows);
+      const P = (text, o = {}) => new Paragraph({ spacing: { after: o.after ?? 80 }, alignment: o.align, children: [new TextRun({ text: String(text), bold: !!o.bold, size: o.size, color: o.color })] });
+      const cell = (text, o = {}) => new TableCell({ shading: o.head ? { fill: "E9EBF3" } : undefined, children: [new Paragraph({ alignment: o.right ? AlignmentType.RIGHT : AlignmentType.LEFT, children: [new TextRun({ text: String(text), bold: !!o.head, size: 18 })] })] });
+      const roleOf = (r) => r.roles.map((t) => ROLE_PREFIX[t] || t).join(", ");
+      const nameOf = (r) => (r.username ? "@" + r.username : r.name || "ID " + r.id) + (r.name && r.username ? ` (${r.name})` : "");
+      const by = (k) => a.rows.filter((r) => r.cls === k);
+      const idle = a.rows.filter((r) => r.cls === "warn" || r.cls === "bad");
+      const payLabel = fund ? "Зарплата" : "Доля";
+      const head = new TableRow({ tableHeader: true, children: ["Сотрудник", "Роль", "Статус", "Ответы", "Модерация", "Посты", "Очков в день", "Последнее действие", payLabel].map((t, i) => cell(t, { head: true, right: i >= 3 && i <= 6 || i === 8 })) });
+      const body = a.rows.map((r) => {
+        const v = out.get(r.id);
+        return new TableRow({ children: [
+          cell(nameOf(r)), cell(roleOf(r)), cell(r.status),
+          cell(r.support, { right: true }), cell(r.mod, { right: true }), cell(r.posts, { right: true }), cell(r.perDay, { right: true }),
+          cell(agoTs(r.lastAt)), cell(v == null ? "—" : fund ? v.toLocaleString("ru-RU") : v + "%", { right: true }),
+        ] });
+      });
+      const children = [
+        new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: "Отчёт по стаффу ULAN" })] }),
+        P(`Данные бота @ulansupervisorbot на ${fmtTs(a.updatedAt)}. Журнал действий ведётся с ${fmtTs(a.auditFrom)}.`, { color: "5B6180" }),
+        new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: "Сводка" })] }),
+        P(`В штате: ${a.rows.length}`),
+        P(`Работают: ${by("good").length}${by("good").length ? " (" + by("good").map((r) => r.username || r.name).join(", ") + ")" : ""}`),
+        P(`Мало работают: ${by("low").length}${by("low").length ? " (" + by("low").map((r) => r.username || r.name).join(", ") + ")" : ""}`),
+        P(`Почти не работают: ${idle.length}${idle.length ? " (" + idle.map((r) => r.username || r.name).join(", ") + ")" : ""}`, { bold: idle.length > 0 }),
+        P(`Нет данных (скауты, их работа в боте не видна): ${by("na").length}`),
+        fund ? P(`Фонд зарплаты: ${fund.toLocaleString("ru-RU")}, разделён пропорционально очкам${$("#actCut").checked ? "; тем, кто почти не работает, не начислено" : ""}.`) : P("Фонд не задан, в последнем столбце доли в процентах.", { color: "5B6180" }),
+        new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: "Все сотрудники" })] }),
+        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [head, ...body] }),
+        new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: "Кандидаты на снятие" })] }),
+        ...(idle.length ? idle.map((r) => P(`• ${nameOf(r)}, ${roleOf(r)}: ${r.perDay} очков в день, последнее действие ${agoTs(r.lastAt)}, в штате ${r.days.toFixed(1)} дн.`)) : [P("Таких нет.")]),
+        new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: "На что обратить внимание" })] }),
+        ...(a.strangers.length ? a.strangers.map((x) => P(`• Действует в ботах, но не числится в штате: ${x.name || "ID " + x.id} (ID ${x.id}), ${x.n} действий.`)) : [P("• Посторонних в ботах нет.")]),
+        ...a.unauthorized.map((x) => P(`• Пытался зайти в бот без доступа: ${x.name}, ${x.n} раз.`)),
+        ...(a.revoked.length ? [P("• Уже сняты: " + a.revoked.map((x) => "@" + x.username).join(", ") + ".")] : []),
+        new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: "Как считаются очки" })] }),
+        P("Ответ в поддержке 1, закрытие тикета 1 и взятие 0,25 (один раз на тикет), шаблонный ответ 0,5; варн и мут 2, бан 3, удаление сообщения 1; опубликованный пост 3. Статус по очкам в день в штате: поддержка от 10 работает, от 3 мало; модерация от 5 и от 1,5; посты от 2 и от 0,5.", { size: 18, color: "5B6180" }),
+      ];
+      const doc = new Document({
+        creator: "ULAN Штаб", title: "Отчёт по стаффу ULAN",
+        styles: { default: { document: { run: { font: "Calibri", size: 22 } } } },
+        sections: [{ properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } }, children }],
+      });
+      const blob = await Packer.toBlob(doc);
+      const d = new Date();
+      const link = h("a", { href: URL.createObjectURL(blob), download: `Отчёт стафф ULAN ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}.docx` });
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      toast("Отчёт в Word скачан.");
+    } catch (e) {
+      toast(e && e.message === "load_failed" ? "Не удалось загрузить модуль Word. Проверь интернет и попробуй ещё раз." : "Не получилось собрать отчёт. Попробуй ещё раз.");
+    } finally {
+      btn.disabled = false; btn.textContent = "Отчёт в Word";
+    }
+  }
+  $("#wordBtn").addEventListener("click", makeWordReport);
+
   $("#actFund").addEventListener("input", updatePayCells);
   $("#actCut").addEventListener("change", updatePayCells);
   $("#tabActivity").addEventListener("click", (e) => { e.preventDefault(); setView("activity"); });
@@ -1047,6 +1139,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     const inP = state.reports.filter(inPeriod).length;
     $("#cntReports").textContent = inP ? String(inP) : "";
     $("#newReportBtn").disabled = state.readOnly;
+    $("#wordBtn").hidden = !state.activity;
     renderBanners();
     renderSummary();
     renderPrefixControls();
