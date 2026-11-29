@@ -250,6 +250,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
       <button type="button" data-p="month" aria-pressed="false">Месяц</button>
       <button type="button" data-p="all" aria-pressed="false">Всё время</button>
     </div>
+    <button type="button" class="btn" id="chatBtn" hidden>Отчёт для чата</button>
     <button type="button" class="btn" id="wordBtn" hidden>Отчёт в Word</button>
     <button type="button" class="btn primary" id="newReportBtn">+ Новый отчёт</button>
   </div>
@@ -1109,6 +1110,54 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
   }
   $("#wordBtn").addEventListener("click", makeWordReport);
 
+  /* ---------- short report for the staff group chat (points and how people work, no pay or extra data) ---------- */
+  function pointsWord(n) {
+    const v = Math.abs(n) % 100, d = v % 10;
+    if (v > 10 && v < 20) return "баллов";
+    if (d === 1) return "балл";
+    if (d >= 2 && d <= 4) return "балла";
+    return "баллов";
+  }
+  function chatReportText() {
+    const a = state.activity;
+    const d = new Date(a.updatedAt * 1000);
+    const name = (r) => (r.username ? "@" + r.username : r.name || "без ника");
+    const line = (r) => { const total = Math.round(r.points); return `${name(r)} — ${total} ${pointsWord(total)} (${String(r.perDay).replace(".", ",")} в день)`; };
+    const team = a.rows.filter((r) => r.cls !== "dir");
+    const sorted = (k) => team.filter((r) => r.cls === k).sort((x, y) => y.points - x.points || y.perDay - x.perDay);
+    const block = (title, rows) => (rows.length ? [title, ...rows.map(line), ""] : []);
+    const idle = [...sorted("warn"), ...sorted("bad")];
+    const scouts = sorted("na");
+    const out = [
+      `📊 Активность стаффа ULAN на ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`,
+      "",
+      ...block("✅ Работают хорошо:", sorted("good")),
+      ...block("🟡 Работают, но маловато:", sorted("low")),
+      ...block("🔴 Почти не работают:", idle),
+      ...(scouts.length ? [`❔ Скауты (работа в боте не видна): ${scouts.map(name).join(", ")}`, ""] : []),
+    ];
+    const top = sorted("good")[0];
+    if (top) out.push(`🏆 Лучший по активности: ${name(top)}`);
+    if (idle.length) out.push("Кто в красной зоне — подтягивайтесь. Если так продолжится, будем решать вопрос с ролью.");
+    else out.push("Все молодцы, работаем дальше 💪");
+    out.push("", "Баллы считаются за ответы в поддержке, закрытые тикеты, модерацию и посты.");
+    return out.join("\n");
+  }
+  function openChatReport() {
+    if (!state.activity) { toast("Сначала введи пароль, чтобы открыть данные из бота."); return; }
+    const ta = h("textarea", { class: "textout", id: "chatReportText", "aria-label": "Текст отчёта для чата", style: "min-height:320px;font-family:var(--f-body);font-size:14px" });
+    ta.value = chatReportText();
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Отчёт для чата" },
+      h("div", { class: "sheet-head" }, h("h2", { text: "Отчёт для чата" }), h("button", { type: "button", class: "btn ghost", onclick: closeSheet, text: "Закрыть" })),
+      h("div", { class: "src", text: "Только баллы и как кто работает, без зарплат и лишних данных. Текст можно поправить перед отправкой." }),
+      ta,
+      h("div", { class: "sheet-actions" },
+        h("button", { type: "button", class: "btn", onclick: () => { ta.value = chatReportText(); }, text: "Сбросить правки" }),
+        h("button", { type: "button", class: "btn primary", onclick: () => copyText(ta.value.trim(), "Отчёт для чата"), text: "Копировать" })));
+    openSheet(sheet);
+  }
+  $("#chatBtn").addEventListener("click", openChatReport);
+
   $("#actFund").addEventListener("input", updatePayCells);
   $("#actCut").addEventListener("change", updatePayCells);
   $("#tabActivity").addEventListener("click", (e) => { e.preventDefault(); setView("activity"); });
@@ -1140,6 +1189,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     $("#cntReports").textContent = inP ? String(inP) : "";
     $("#newReportBtn").disabled = state.readOnly;
     $("#wordBtn").hidden = !state.activity;
+    $("#chatBtn").hidden = !state.activity;
     renderBanners();
     renderSummary();
     renderPrefixControls();
