@@ -1,0 +1,6 @@
+activity.json
+export*.json
+stats*.json
+report.html
+.token
+.sitepass

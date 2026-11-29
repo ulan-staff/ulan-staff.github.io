@@ -198,6 +198,21 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
 .sheet-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .textout { width: 100%; min-height: 220px; font-family: var(--f-mono); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
 
+/* activity (bot data) */
+.act-meta { color: var(--muted); font-size: 13px; }
+.act-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.act-table { border-collapse: collapse; width: 100%; min-width: 860px; }
+.act-table th, .act-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.act-table tr:last-child td { border-bottom: 0; }
+.act-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.act-table td.n, .act-table th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.act-table .sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.act-table td:first-child { min-width: 170px; }
+.pill.na { background: var(--surface-2); color: var(--muted); }
+.act-notes { display: grid; gap: 10px; }
+.act-notes ul { margin: 4px 0 0; padding-left: 20px; }
+.fund-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.fund-row .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); box-shadow: var(--shadow); }
 
 @media (max-width: 520px) {
@@ -209,42 +224,14 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
   .sheet { animation: slide .18s ease-out; }
   @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
 }
-:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-img { max-width: 100%; }
-
-/* login */
-.login { min-height: 100vh; display: grid; place-items: center; padding-block: 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.login form { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px 24px; display: grid; gap: 14px; box-shadow: var(--shadow); }
-.login .brand { margin: 0 0 4px; }
-.login p { margin: 0; color: var(--muted); font-size: 14px; }
-.account { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
-.account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
 </style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} img{max-width:100%}</style>
 </head>
 <body>
 
-<div id="loginView" class="login" hidden>
-  <form id="loginForm" novalidate>
-    <div class="brand"><b>ULAN</b><span>штаб</span></div>
-    <p>Вход только для стаффа. Аккаунт выдаёт главный по сотрудникам.</p>
-    <div class="field">
-      <label for="lgEmail">Почта</label>
-      <input id="lgEmail" type="email" autocomplete="username" required>
-    </div>
-    <div class="field">
-      <label for="lgPass">Пароль</label>
-      <input id="lgPass" type="password" autocomplete="current-password" required>
-    </div>
-    <div class="err" id="lgErr" hidden></div>
-    <button type="submit" class="btn primary" id="lgBtn" style="justify-content:center">Войти</button>
-  </form>
-</div>
-
-<div id="appView">
 <header class="top">
   <div class="wrap">
     <div class="brand"><b>ULAN</b><span>штаб · отчёты стаффа</span></div>
-    <div class="account" id="account" hidden><span id="accEmail"></span><button type="button" class="btn small ghost" id="logoutBtn">Выйти</button></div>
     <div class="seg" id="periodSeg" role="group" aria-label="Период">
       <button type="button" data-p="week" aria-pressed="true">Эта неделя</button>
       <button type="button" data-p="prev" aria-pressed="false">Прошлая</button>
@@ -256,12 +243,26 @@ img { max-width: 100%; }
 </header>
 
 <main class="wrap">
+  <section class="panel" id="unlockPanel" hidden>
+    <h2>Данные из бота закрыты паролем</h2>
+    <form id="unlockForm" class="form-row" novalidate>
+      <div class="field" style="flex:1 1 220px">
+        <label for="unlockPass">Пароль</label>
+        <input id="unlockPass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false">
+      </div>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="unlockRemember" checked> запомнить на этом устройстве</label>
+      <button type="submit" class="btn primary" id="unlockBtn">Открыть</button>
+    </form>
+    <div class="err" id="unlockErr" hidden></div>
+    <div class="src">Состав, активность и зарплаты расшифровываются прямо в браузере. Без пароля на сайте и в репозитории только зашифрованный файл.</div>
+  </section>
   <div id="banners" class="view"></div>
   <section class="summary" id="summary" aria-label="Сводка за период"></section>
 
   <nav class="tabs" aria-label="Разделы">
     <a href="#staff" id="tabStaff">Состав <span class="count" id="cntStaff"></span></a>
     <a href="#reports" id="tabReports">Отчёты <span class="count" id="cntReports"></span></a>
+    <a href="#activity" id="tabActivity" hidden>Активность</a>
   </nav>
 
   <section class="view" id="viewStaff">
@@ -322,21 +323,43 @@ img { max-width: 100%; }
     </div>
     <div id="reportList" class="reports"></div>
   </section>
+
+  <section class="view" id="viewActivity" hidden>
+    <div class="toolbar">
+      <h2>Активность по данным @ulansupervisorbot</h2>
+      <div class="left"><div class="act-meta" id="actMeta"></div><button type="button" class="btn small ghost" id="forgetBtn">Забыть пароль</button></div>
+    </div>
+    <section class="summary" id="actTiles" aria-label="Сводка активности"></section>
+    <div class="act-table-wrap">
+      <table class="act-table">
+        <thead><tr>
+          <th>Сотрудник</th><th>Роли</th><th class="n">В штате</th><th class="n">Ответы</th><th class="n">Модерация</th><th class="n">Посты</th>
+          <th class="n">Очки</th><th class="n">В день</th><th>Последнее действие</th><th>Статус</th><th class="n">Зарплата</th><th>Сообщение</th>
+        </tr></thead>
+        <tbody id="actBody"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="fund-row">
+        <div class="field" style="flex:0 1 180px">
+          <label for="actFund">Фонд на период</label>
+          <input id="actFund" type="number" min="0" step="100" inputmode="numeric" value="0">
+        </div>
+        <label class="chk"><input type="checkbox" id="actCut" checked> не платить тем, кто «почти не работает» и «не работает»</label>
+      </div>
+      <div class="src">Фонд делится пропорционально очкам, сумма выплат всегда равна фонду. Руководитель и скауты (их работа в боте не видна) в расчёт не входят. Пока фонд 0, показаны доли в процентах.</div>
+    </div>
+    <div class="panel act-notes" id="actNotes"></div>
+    <div class="panel src">
+      Очки: ответ в поддержке 1, закрытие тикета 1 и взятие 0,25 (один раз на тикет), шаблонный ответ 0,5; варн и мут 2, бан 3, удаление сообщения 1, снятие варна или мута и закрепы 0,5; опубликованный пост 3.
+      Статус по очкам в день в штате. Поддержка: от 10 работает, от 3 мало. Модерация: от 5 и от 1,5. Посты: от 2 и от 0,5. Если ролей несколько, берётся самый мягкий порог. Кто в штате меньше 12 часов, считается как полдня.
+    </div>
+  </section>
 </main>
 
 <div id="sheetHost"></div>
-</div>
 <div id="toastHost"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script>
-  // Публичные ключи проекта Supabase (Project URL и anon public key). Их можно хранить в открытом коде:
-  // доступ к данным закрыт правилами RLS в базе, без входа по паролю ничего не прочитать и не изменить.
-  window.ULAN_CONFIG = {
-    SUPABASE_URL: "PASTE_SUPABASE_URL",
-    SUPABASE_ANON_KEY: "PASTE_SUPABASE_ANON_KEY",
-  };
-</script>
 <script>
 (() => {
   "use strict";
@@ -377,9 +400,13 @@ img { max-width: 100%; }
     warn: { label: "Замечание", cls: "bad" },
   };
   const DEFAULT_PREFIXES = [
-    { name: "Админ", hue: 350 }, { name: "Модер", hue: 230 },
-    { name: "Хелпер", hue: 150 }, { name: "Стажёр", hue: 35 },
+    { name: "Руководитель", hue: 280 }, { name: "Модератор", hue: 230 },
+    { name: "Поддержка", hue: 150 }, { name: "Публикатор", hue: 35 }, { name: "Скаут", hue: 320 },
   ];
+  const ROLE_PREFIX = {
+    "Руководитель команды": "Руководитель", "Модератор чата": "Модератор", "Оператор поддержки": "Поддержка",
+    "Публикатор постов": "Публикатор", "Поиск TikTok-блогеров": "Скаут",
+  };
   const HUES = [350, 230, 150, 35, 280, 190, 320, 95, 10, 260];
 
   function periodRange(p) {
@@ -393,17 +420,19 @@ img { max-width: 100%; }
 
   /* ---------- state ---------- */
   const state = {
-    staff: [], reports: [], prefixes: null,
+    staff: [], localStaff: [], botStaff: [], reports: [], prefixes: null,
     mode: "loading",          // loading | db | local
     readOnly: false,
     note: "",
     period: "week",
     view: "staff",
+    activity: null,           // посчитанная активность из бота (только для админов)
     fltPrefix: "", fltStaff: "",
     confirming: null,         // "staff:<id>" | "report:<id>" | "examples"
     busy: false,
   };
-  let db = null;
+  let db = null;  // на GitHub-версии общей базы нет: отчёты хранятся в браузере
+  function rebuildStaff() { state.staff = [...state.botStaff, ...state.localStaff]; }
 
   const prefixes = () => (state.prefixes && state.prefixes.length ? state.prefixes : DEFAULT_PREFIXES);
   const prefixHue = (name) => { const p = prefixes().find((x) => x.name === name); return p ? p.hue : null; };
@@ -445,59 +474,25 @@ img { max-width: 100%; }
   /* ---------- storage ---------- */
   const LS_KEY = "ulan-staff-demo-v1";
   function loadLocal() {
-    try { const raw = localStorage.getItem(LS_KEY); if (raw) { const d = JSON.parse(raw); state.staff = d.staff || []; state.reports = d.reports || []; state.prefixes = d.prefixes || null; } } catch (e) { /* storage blocked */ }
+    try { const raw = localStorage.getItem(LS_KEY); if (raw) { const d = JSON.parse(raw); state.localStaff = (d.staff || []).filter((x) => !String(x.id).startsWith("bot-")); rebuildStaff(); state.reports = d.reports || []; state.prefixes = d.prefixes || null; } } catch (e) { /* storage blocked */ }
   }
   function saveLocal() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify({ staff: state.staff, reports: state.reports, prefixes: state.prefixes })); } catch (e) { /* storage blocked */ }
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ staff: state.localStaff, reports: state.reports, prefixes: state.prefixes })); } catch (e) { /* storage blocked */ }
   }
-
-  /* Supabase: таблицы staff, reports, settings (см. supabase.sql). Поля в базе в snake_case. */
-  let sb = null;
-  const toRow = {
-    staff: (o) => ({ nick: o.nick, username: o.username || "", prefix: o.prefix || "" }),
-    reports: (o) => ({
-      staff_id: o.staffId, date_from: o.from, date_to: o.to,
-      accepted: int(o.accepted), rejected: int(o.rejected), warns: int(o.warns), mutes: int(o.mutes), bans: int(o.bans),
-      grade: o.grade || "ok", note: o.note || "", source: o.source || "manual",
-    }),
-  };
-  const fromRow = {
-    staff: (r) => ({ id: r.id, nick: r.nick, username: r.username || "", prefix: r.prefix || "", addedAt: r.added_at }),
-    reports: (r) => ({
-      id: r.id, staffId: r.staff_id, from: r.date_from, to: r.date_to,
-      accepted: r.accepted, rejected: r.rejected, warns: r.warns, mutes: r.mutes, bans: r.bans,
-      grade: r.grade, note: r.note || "", source: r.source, createdAt: r.created_at,
-    }),
-  };
-  async function refresh() {
-    if (!sb) return;
-    const [s, r, p] = await Promise.all([
-      sb.from("staff").select("*"),
-      sb.from("reports").select("*"),
-      sb.from("settings").select("value").eq("key", "prefixes").maybeSingle(),
-    ]);
-    const err = s.error || r.error || p.error;
-    if (err) { state.note = "Не удалось загрузить данные из базы: " + (err.message || "ошибка связи") + ". Попробуйте обновить страницу."; if (state.mode === "loading") state.mode = "db"; render(); return; }
-    state.staff = (s.data || []).map(fromRow.staff);
-    state.reports = (r.data || []).map(fromRow.reports);
-    const list = p.data && p.data.value && Array.isArray(p.data.value.list) ? p.data.value.list : null;
-    state.prefixes = list ? list.filter((x) => x && typeof x.name === "string").map((x) => ({ name: x.name, hue: Number(x.hue) || 0 })) : null;
-    state.note = ""; state.mode = "db";
-    render();
-  }
-  const check = (res) => { if (res.error) throw res.error; return res; };
 
   const store = {
     async add(col, obj, id) {
-      if (sb) { check(await sb.from(col).insert(toRow[col](obj))); await refresh(); return; }
-      state[col] = state[col].filter((x) => x.id !== id).concat({ id: id || uid(), ...obj }); saveLocal(); render();
+      if (db) { const ref = id ? db.collection(col).doc(id) : db.collection(col).doc(); await ref.set(obj); return; }
+      const key = col === "staff" ? "localStaff" : col;
+      state[key] = state[key].filter((x) => x.id !== id).concat({ id: id || uid(), ...obj }); if (col === "staff") rebuildStaff(); saveLocal(); render();
     },
     async del(col, id) {
-      if (sb) { check(await sb.from(col).delete().eq("id", id)); await refresh(); return; }
-      state[col] = state[col].filter((x) => x.id !== id); saveLocal(); render();
+      if (db) { await db.doc(col + "/" + id).delete(); return; }
+      const key = col === "staff" ? "localStaff" : col;
+      state[key] = state[key].filter((x) => x.id !== id); if (col === "staff") rebuildStaff(); saveLocal(); render();
     },
     async setPrefixes(list) {
-      if (sb) { check(await sb.from("settings").upsert({ key: "prefixes", value: { list } })); await refresh(); return; }
+      if (db) { await db.doc("settings/prefixes").set({ list }); return; }
       state.prefixes = list; saveLocal(); render();
     },
   };
@@ -507,8 +502,7 @@ img { max-width: 100%; }
     try { await fn(); if (okMsg) toast(okMsg); return true; }
     catch (e) {
       const c = e && e.code;
-      if (c === "PGRST301" || (e && e.status === 401)) { toast("Сессия истекла. Войдите заново."); if (sb) sb.auth.signOut(); return false; }
-      if (c === "invalid_argument" || c === "42501") { state.readOnly = true; render(); toast("Запись не прошла: у вас доступ только на просмотр."); }
+      if (c === "invalid_argument") { state.readOnly = true; render(); toast("Запись не прошла: у вас доступ только на просмотр."); }
       else if (c === "quota_exceeded") toast("Хранилище заполнено. Удалите старые отчёты и попробуйте снова.");
       else toast("Не удалось сохранить. Проверьте связь и попробуйте ещё раз.");
       return false;
@@ -704,8 +698,8 @@ img { max-width: 100%; }
 
   function renderBanners() {
     const out = [];
-    if (state.mode === "local") out.push(h("div", { class: "banner", text: "Сайт ещё не подключён к общей базе: всё, что вы вводите, сохраняется только в этом браузере и другие это не увидят." }));
-    if (state.readOnly) out.push(h("div", { class: "banner", text: "У вашего аккаунта нет прав на изменения. Обратитесь к главному по сотрудникам." }));
+    if (state.mode === "local" && (state.localStaff.length || state.reports.length || !state.activity)) out.push(h("div", { class: "banner", text: "Отчёты, которые вводятся вручную, и добавленные руками сотрудники хранятся только в этом браузере. Состав и активность из бота открываются паролем." }));
+    if (state.readOnly) out.push(h("div", { class: "banner", text: "У вас доступ только на просмотр: добавлять и удалять отчёты может владелец или редактор." }));
     if (state.note) out.push(h("div", { class: "banner", text: state.note }));
     const hasEx = state.staff.some((s) => s.example) || state.reports.some((r) => r.example);
     if (hasEx) {
@@ -760,7 +754,28 @@ img { max-width: 100%; }
     }));
   }
 
+  const pillCls = (c) => (c === "dir" || c === "na" ? "na" : c === "low" ? "ok" : c);
+  function botStaffCard(s, rs) {
+    const r = s.row, t = totalsFor(s.id, rs);
+    return h("article", { class: "card" + (r.cls === "warn" || r.cls === "bad" ? " missing" : "") },
+      h("div", { class: "card-head" }, chip(s.prefix), h("span", { style: "margin-left:auto" }, h("span", { class: "pill " + pillCls(r.cls), text: r.status }))),
+      h("div", { class: "who" },
+        h("div", { class: "nick" }, nickNode(s)),
+        tgUrl(s)
+          ? h("div", { class: "user" }, h("a", { class: "tg user-link", href: tgUrl(s), target: "_blank", rel: "noopener noreferrer", text: "@" + s.username + " ↗" }))
+          : h("div", { class: "nolink", text: "юзернейма нет, ссылки нет" })),
+      h("div", { class: "stats" },
+        h("div", {}, h("b", { text: String(r.support) }), h("span", { text: "ответы" })),
+        h("div", {}, h("b", { text: String(r.mod) }), h("span", { text: "модерация" })),
+        h("div", {}, h("b", { text: String(r.perDay) }), h("span", { text: "очков в день" }))),
+      h("div", { class: "card-actions" },
+        h("button", { type: "button", class: "btn small", onclick: () => openReportForm({ staffId: s.id }), text: "+ Отчёт" }),
+        h("button", { type: "button", class: "btn small ghost", onclick: () => { state.fltStaff = s.id; state.fltPrefix = ""; setView("reports"); }, text: `Отчёты (${t.count})` }),
+        r.cls === "dir" ? null : h("button", { type: "button", class: "btn small ghost", onclick: () => openMessageSheet(r), text: "Написать" })));
+  }
+
   function staffCard(s, rs) {
+    if (s.bot) return botStaffCard(s, rs);
     const t = totalsFor(s.id, rs);
     const missing = state.period !== "all" && !t.count;
     const key = "staff:" + s.id;
@@ -800,9 +815,10 @@ img { max-width: 100%; }
     if (!state.staff.length) {
       host.replaceChildren(h("div", { class: "empty" },
         h("h3", { text: "Состав пока пуст" }),
-        h("p", { text: "Добавьте сотрудников с их префиксами из чата (админ, модер, хелпер и т. д.) через панель выше." }),
+        h("p", { text: state.activity ? "В боте нет активных сотрудников. Можно добавить людей вручную через панель выше." : "Введи пароль вверху страницы: состав подтянется из бота @ulansupervisorbot. Людей вне бота можно добавить вручную через панель выше." }),
         h("div", { class: "form-row", style: "justify-content:center" },
-          h("button", { type: "button", class: "btn primary", disabled: state.readOnly, onclick: () => { $("#addStaffPanel").open = true; $("#sfNick").focus(); }, text: "Добавить сотрудника" }))));
+          state.activity ? null : h("button", { type: "button", class: "btn primary", onclick: () => { $("#unlockPass").focus(); }, text: "Ввести пароль" }),
+          h("button", { type: "button", class: "btn", onclick: () => { $("#addStaffPanel").open = true; $("#sfNick").focus(); }, text: "Добавить вручную" }))));
       return;
     }
     const rs = state.reports.filter(inPeriod);
@@ -867,19 +883,164 @@ img { max-width: 100%; }
     host.replaceChildren(...rs.map(reportRow));
   }
 
+  /* ---------- activity from bot (doc data/admin/activity/current, written by report.py) ---------- */
+  const ACT_PATH = "data/admin/activity/current";
+  const ACT_CLS = new Set(["good", "low", "warn", "bad", "na", "dir"]);
+  const fmtTs = (ts) => { if (!ts) return "—"; const d = new Date(ts * 1000); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function agoTs(ts) {
+    if (!ts) return "ни разу";
+    const h = (Date.now() / 1000 - ts) / 3600;
+    if (h < 1) return "меньше часа назад";
+    if (h < 48) return `${Math.floor(h)} ч назад`;
+    return `${Math.floor(h / 24)} дн назад`;
+  }
+  function normActivity(d) {
+    if (!d || !Array.isArray(d.rows)) return null;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    return {
+      updatedAt: num(d.updatedAt), auditFrom: num(d.auditFrom),
+      rows: d.rows.filter((r) => r && typeof r === "object").map((r) => ({
+        id: String(r.id ?? ""), username: typeof r.username === "string" ? r.username : "", name: typeof r.name === "string" ? r.name : "",
+        roles: Array.isArray(r.roles) ? r.roles.map(String) : [], since: num(r.since), days: num(r.days),
+        points: Math.max(0, num(r.points)), perDay: num(r.perDay), support: num(r.support), mod: num(r.mod), posts: num(r.posts),
+        status: typeof r.status === "string" ? r.status : "", cls: ACT_CLS.has(r.cls) ? r.cls : "na",
+        lastAt: r.lastAt ? num(r.lastAt) : null, pay: r.pay === true,
+      })),
+      strangers: (Array.isArray(d.strangers) ? d.strangers : []).filter((x) => x && typeof x === "object").map((x) => ({ id: String(x.id ?? "?"), name: String(x.name ?? ""), n: num(x.n) })),
+      revoked: (Array.isArray(d.revoked) ? d.revoked : []).filter((x) => x && typeof x === "object").map((x) => ({ username: String(x.username ?? "?"), roles: Array.isArray(x.roles) ? x.roles.map(String) : [] })),
+      unauthorized: (Array.isArray(d.unauthorized) ? d.unauthorized : []).filter((x) => x && typeof x === "object").map((x) => ({ name: String(x.name ?? "?"), n: num(x.n) })),
+    };
+  }
+  function actPayable(r) {
+    const cut = $("#actCut").checked;
+    return r.pay && r.cls !== "na" && r.cls !== "dir" && !(cut && (r.cls === "warn" || r.cls === "bad"));
+  }
+  function actPay(rows) {
+    // Метод наибольших остатков: сумма целых выплат ровно равна фонду (или 100%).
+    const fund = Math.max(0, Math.floor(Number($("#actFund").value) || 0));
+    const sel = rows.filter(actPayable), tot = sel.reduce((s, r) => s + r.points, 0), out = new Map();
+    if (tot > 0) {
+      const base = fund || 100;
+      const parts = sel.map((r) => { const x = (base * r.points) / tot; return { id: r.id, fl: Math.floor(x), fr: x - Math.floor(x) }; });
+      let left = base - parts.reduce((s, p) => s + p.fl, 0);
+      parts.sort((a, b) => b.fr - a.fr).forEach((p) => { if (left > 0) { p.fl++; left--; } out.set(p.id, p.fl); });
+    }
+    return { fund, out };
+  }
+  function updatePayCells() {
+    if (!state.activity) return;
+    const { fund, out } = actPay(state.activity.rows);
+    for (const td of document.querySelectorAll("#actBody td.pay")) {
+      const v = out.get(td.dataset.id);
+      td.textContent = v == null ? "—" : fund ? v.toLocaleString("ru-RU") : v + "%";
+    }
+  }
+  function renderActivity() {
+    const a = state.activity;
+    $("#tabActivity").hidden = !a;
+    if (!a) return;
+    $("#actMeta").textContent = `Данные на ${fmtTs(a.updatedAt)}, журнал с ${fmtTs(a.auditFrom)} (время твоего устройства)`;
+    const c = (k) => a.rows.filter((r) => r.cls === k).length;
+    const tile = (label, value, sub, cls) => h("div", { class: "tile" + (cls ? " " + cls : "") },
+      h("div", { class: "label", text: label }), h("div", { class: "value", text: String(value) }), h("div", { class: "sub", text: sub }));
+    const idle = c("warn") + c("bad");
+    $("#actTiles").replaceChildren(
+      tile("В штате", a.rows.length, "активные сотрудники в боте"),
+      tile("Работают", c("good"), c("low") ? `и ещё ${c("low")} мало` : "по порогам своей роли"),
+      tile("Почти не работают", idle, idle ? a.rows.filter((r) => r.cls === "warn" || r.cls === "bad").map((r) => r.username || r.name).join(", ") : "таких нет", idle ? "alert" : ""),
+      tile("Нет данных", c("na"), "скауты: работы в боте не видно"),
+    );
+    $("#actBody").replaceChildren(...a.rows.map((r) => {
+      const url = tgUrl(r);
+      const who = h("td", {},
+        h("div", { style: "font-weight:700" }, url ? h("a", { class: "tg", href: url, target: "_blank", rel: "noopener noreferrer", text: "@" + r.username }) : (r.username ? "@" + r.username : "—")),
+        h("div", { class: "sub", text: r.name }));
+      return h("tr", {},
+        who,
+        h("td", {}, r.roles.flatMap((t, i) => (i ? [h("br"), t] : [t]))),
+        h("td", { class: "n" }, fmtTs(r.since), h("div", { class: "sub", text: r.days.toFixed(1) + " дн" })),
+        h("td", { class: "n", text: String(r.support) }),
+        h("td", { class: "n", text: String(r.mod) }),
+        h("td", { class: "n", text: String(r.posts) }),
+        h("td", { class: "n", text: String(Math.round(r.points * 10) / 10) }),
+        h("td", { class: "n" }, h("b", { text: String(r.perDay) })),
+        h("td", { text: agoTs(r.lastAt) }),
+        h("td", {}, h("span", { class: "pill " + (r.cls === "dir" ? "na" : r.cls === "low" ? "ok" : r.cls), text: r.status })),
+        h("td", { class: "n pay", "data-id": r.id, text: "—" }),
+        h("td", {}, r.cls === "dir" ? h("span", { class: "src", text: "—" })
+          : h("button", { type: "button", class: "btn small", onclick: () => openMessageSheet(r), text: "Написать" })));
+    }));
+    const list = (title, items, fmt) => h("div", {}, h("b", { text: title }), items.length ? h("ul", {}, items.map((x) => h("li", { text: fmt(x) }))) : h("div", { class: "src", text: "нет" }));
+    $("#actNotes").replaceChildren(
+      list("Действуют в ботах, но не числятся в штате", a.strangers, (x) => `${x.name || "ID " + x.id} (ID ${x.id}): ${x.n} действий`),
+      list("Попытки зайти в боты без доступа", a.unauthorized, (x) => `${x.name}: ${x.n}`),
+      list("Уже сняты", a.revoked, (x) => `@${x.username} — ${(Array.isArray(x.roles) ? x.roles : []).join(", ")}`),
+    );
+    updatePayCells();
+  }
+  /* ---------- message to a staff member (no numbers) ---------- */
+  const MSG_TEMPLATES = [
+    { key: "good", label: "Всё хорошо", text: "Привет! Посмотрел твою активность: всё отлично, так держать. Работай дальше 💪" },
+    { key: "low", label: "Маловато", text: "Привет! Работа от тебя есть, но маловато. Давай активнее включайся, ты можешь больше." },
+    { key: "warn", label: "Плохо работаешь", text: "Привет! По активности ты почти не работаешь. Что случилось? Если есть сложности, напиши. Если так продолжится, придётся решать вопрос с ролью." },
+    { key: "bad", label: "Почему нет работы", text: "Привет! В последнее время от тебя нет работы совсем. Почему? Ответь, пожалуйста, нужно понять, остаёшься ли ты в команде." },
+    { key: "na", label: "Как успехи", text: "Привет! Расскажи, как у тебя продвигается работа: в боте её не видно. Что успел сделать?" },
+  ];
+  const tgMsgUrl = (r, text) => (tgUrl(r) ? tgUrl(r) + "?text=" + encodeURIComponent(text) : null);
+  function openMessageSheet(r) {
+    const initial = MSG_TEMPLATES.find((t) => t.key === r.cls) || MSG_TEMPLATES[MSG_TEMPLATES.length - 1];
+    const ta = h("textarea", { id: "msgText", maxlength: "1000", "aria-label": "Текст сообщения", style: "min-height:130px" });
+    ta.value = initial.text;
+    const open = h("a", { class: "btn primary", target: "_blank", rel: "noopener noreferrer", text: "Открыть чат в Telegram" });
+    const sync = () => {
+      const url = tgMsgUrl(r, ta.value.trim());
+      if (url) { open.href = url; open.hidden = false; } else { open.removeAttribute("href"); open.hidden = true; }
+    };
+    const chips = h("div", { class: "grades", role: "radiogroup", "aria-label": "Шаблон" },
+      MSG_TEMPLATES.map((t) => h("label", {},
+        h("input", { type: "radio", name: "msgTpl", value: t.key, checked: t.key === initial.key, onchange: () => { ta.value = t.text; sync(); } }),
+        h("span", { class: "pill " + (t.key === "good" ? "good" : t.key === "low" ? "ok" : t.key === "warn" ? "warn" : t.key === "bad" ? "bad" : "ok"), text: t.label }))));
+    ta.addEventListener("input", sync);
+    const who = r.username ? "@" + r.username : r.name || "сотрудник";
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Сообщение сотруднику" },
+      h("div", { class: "sheet-head" }, h("h2", { text: "Сообщение для " + who }), h("button", { type: "button", class: "btn ghost", onclick: closeSheet, text: "Закрыть" })),
+      h("div", { class: "src", text: `Статус сейчас: ${r.status}. Шаблон выбран по статусу, цифр в тексте нет. Текст можно поправить.` }),
+      h("div", { class: "field" }, h("span", { class: "lbl", text: "Шаблон" }), chips),
+      h("div", { class: "field" }, h("label", { for: "msgText", text: "Текст" }), ta),
+      tgUrl(r) ? h("div", { class: "src", text: "Кнопка откроет чат с этим человеком в Telegram и вставит текст. Нажать «Отправить» нужно будет самому." })
+        : h("div", { class: "err", text: "У этого сотрудника нет юзернейма, поэтому чат не открыть. Скопируй текст и отправь вручную." }),
+      h("div", { class: "sheet-actions" },
+        h("button", { type: "button", class: "btn", onclick: () => copyText(ta.value.trim(), "Сообщение " + who), text: "Копировать текст" }),
+        open));
+    sync();
+    openSheet(sheet);
+  }
+
+  $("#actFund").addEventListener("input", updatePayCells);
+  $("#actCut").addEventListener("change", updatePayCells);
+  $("#tabActivity").addEventListener("click", (e) => { e.preventDefault(); setView("activity"); });
+  $("#forgetBtn").addEventListener("click", () => forgetPass());
+
+  let userChoseView = false;  // после явного выбора вкладки не перебрасываем на «Активность»
   function setView(v) {
-    state.view = v === "reports" ? "reports" : "staff";
+    userChoseView = true;
+    state.view = v === "reports" ? "reports" : v === "activity" && state.activity ? "activity" : "staff";
     state.confirming = null;
     try { if (location.hash !== "#" + state.view) history.replaceState(null, "", "#" + state.view); } catch (e) { /* hash not supported here */ }
     render();
   }
 
   function render() {
+    if (state.view === "activity" && !state.activity) state.view = "staff";
     const view = state.view;
     $("#viewStaff").hidden = view !== "staff";
     $("#viewReports").hidden = view !== "reports";
+    $("#viewActivity").hidden = view !== "activity";
+    $("#summary").hidden = view === "activity";
+    $("#periodSeg").hidden = view === "activity";
     $("#tabStaff").setAttribute("aria-current", view === "staff" ? "page" : "false");
     $("#tabReports").setAttribute("aria-current", view === "reports" ? "page" : "false");
+    $("#tabActivity").setAttribute("aria-current", view === "activity" ? "page" : "false");
     for (const b of document.querySelectorAll("#periodSeg button")) b.setAttribute("aria-pressed", String(b.dataset.p === state.period));
     $("#cntStaff").textContent = state.staff.length ? String(state.staff.length) : "";
     const inP = state.reports.filter(inPeriod).length;
@@ -890,6 +1051,7 @@ img { max-width: 100%; }
     renderPrefixControls();
     renderStaff();
     renderReports();
+    renderActivity();
   }
 
   /* ---------- static handlers ---------- */
@@ -905,6 +1067,8 @@ img { max-width: 100%; }
   $("#tabStaff").addEventListener("click", (e) => { e.preventDefault(); setView("staff"); });
   $("#tabReports").addEventListener("click", (e) => { e.preventDefault(); setView("reports"); });
   if (location.hash === "#reports") state.view = "reports";
+  const wantActivity = location.hash === "#activity" || !location.hash;
+  let activityShownOnce = false;
 
   let staffSaving = false;
   $("#staffForm").addEventListener("submit", async (e) => {
@@ -938,54 +1102,83 @@ img { max-width: 100%; }
   /* ---------- boot ---------- */
   function startLocal() { state.mode = "local"; loadLocal(); render(); }
 
-  let signedInAs = null, pollTimer = null;
-  function showLogin() {
-    signedInAs = null;
-    clearInterval(pollTimer);
-    state.staff = []; state.reports = []; state.prefixes = null; state.mode = "loading";
-    closeSheet();
-    $("#appView").hidden = true; $("#loginView").hidden = false; $("#account").hidden = true;
-    setTimeout(() => $("#lgEmail").focus(), 30);
+  /* ---------- encrypted bot data (data.enc, written by the hourly script) ---------- */
+  const PASS_KEY = "ulan-staff-pass-v1";
+  const b64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+  let passphrase = null;
+  async function fetchEnc() {
+    const r = await fetch("data.enc?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("no_data");
+    const enc = await r.json();
+    if (!enc || enc.v !== 1 || !(enc.iter >= 100000 && enc.iter <= 5000000) || !enc.salt || !enc.iv || !enc.ct) throw new Error("bad_format");
+    return enc;
   }
-  async function onSignedIn(session) {
-    const email = (session.user && session.user.email) || "";
-    if (signedInAs === session.user.id) return;
-    signedInAs = session.user.id;
-    $("#loginView").hidden = true; $("#appView").hidden = false;
-    $("#accEmail").textContent = email; $("#accEmail").title = email; $("#account").hidden = false;
-    state.mode = "loading"; render();
-    await refresh();
-    clearInterval(pollTimer);
-    pollTimer = setInterval(() => { if (document.visibilityState === "visible" && !$("#sheetHost").firstChild) refresh(); }, 60000);
+  async function decryptDoc(enc, pass) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(enc.salt), iterations: enc.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(enc.iv) }, key, b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
   }
-  document.addEventListener("visibilitychange", () => { if (sb && signedInAs && document.visibilityState === "visible") refresh(); });
-
-  $("#loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const err = $("#lgErr"), btn = $("#lgBtn");
-    const email = $("#lgEmail").value.trim(), password = $("#lgPass").value;
-    if (!email || !password) { err.textContent = "Введите почту и пароль."; err.hidden = false; return; }
-    err.hidden = true; btn.disabled = true; btn.textContent = "Вхожу…";
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    btn.disabled = false; btn.textContent = "Войти";
-    if (error) {
-      err.textContent = /invalid/i.test(error.message || "") ? "Неверная почта или пароль." : "Не получилось войти: " + (error.message || "ошибка связи");
-      err.hidden = false; return;
+  function rolePrefix(roles) {
+    const names = roles.map((r) => ROLE_PREFIX[r] || r);
+    return names.sort((a, b) => prefixRank(a) - prefixRank(b))[0] || "";
+  }
+  function applyBotData(doc) {
+    const a = normActivity(doc);
+    if (!a) throw new Error("bad_doc");
+    state.activity = a;
+    state.botStaff = a.rows.map((r) => ({ id: "bot-" + r.id, nick: r.name || r.username || r.id, username: r.username, prefix: rolePrefix(r.roles), bot: true, row: r }));
+    rebuildStaff();
+    if (!activityShownOnce && wantActivity && !userChoseView && state.view === "staff") { activityShownOnce = true; state.view = "activity"; }
+  }
+  async function unlock(pass, remember, silent) {
+    const err = $("#unlockErr"), btn = $("#unlockBtn");
+    if (!silent) { err.hidden = true; btn.disabled = true; btn.textContent = "Открываю…"; }
+    try {
+      const enc = await fetchEnc();
+      let doc;
+      try { doc = await decryptDoc(enc, pass); } catch (e) { throw new Error("wrong_pass"); }
+      applyBotData(doc);
+      passphrase = pass;
+      if (remember) { try { localStorage.setItem(PASS_KEY, pass); } catch (e) { /* storage blocked */ } }
+      $("#unlockPanel").hidden = true;
+      $("#unlockPass").value = "";
+      render();
+      return true;
+    } catch (e) {
+      const m = e && e.message;
+      if (!silent) {
+        err.textContent = m === "wrong_pass" ? "Неверный пароль." : m === "no_data" ? "Файл с данными пока не выложен. Попробуй через несколько минут." : !window.crypto || !crypto.subtle ? "Этот браузер не умеет расшифровывать данные. Открой сайт в Chrome, Safari или Firefox." : "Не удалось открыть данные. Обнови страницу.";
+        err.hidden = false;
+      } else if (m === "wrong_pass") {
+        try { localStorage.removeItem(PASS_KEY); } catch (e2) { /* ignore */ }
+        $("#unlockPanel").hidden = false;
+      }
+      return false;
+    } finally {
+      if (!silent) { btn.disabled = false; btn.textContent = "Открыть"; }
     }
-    $("#lgPass").value = "";
+  }
+  function forgetPass() {
+    try { localStorage.removeItem(PASS_KEY); } catch (e) { /* ignore */ }
+    passphrase = null; state.activity = null; state.botStaff = []; rebuildStaff();
+    $("#unlockPanel").hidden = false; render();
+  }
+  $("#unlockForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pass = $("#unlockPass").value.trim();
+    if (!pass) { $("#unlockErr").textContent = "Введи пароль."; $("#unlockErr").hidden = false; return; }
+    unlock(pass, $("#unlockRemember").checked, false);
   });
-  $("#logoutBtn").addEventListener("click", () => { if (sb) sb.auth.signOut(); });
+  setInterval(() => { if (passphrase && document.visibilityState === "visible" && !$("#sheetHost").firstChild) unlock(passphrase, false, true); }, 10 * 60 * 1000);
 
-  function boot() {
-    const cfg = window.ULAN_CONFIG || {};
-    const configured = cfg.SUPABASE_URL && !/^PASTE/.test(cfg.SUPABASE_URL) && cfg.SUPABASE_ANON_KEY && !/^PASTE/.test(cfg.SUPABASE_ANON_KEY);
-    if (!configured || !window.supabase || typeof window.supabase.createClient !== "function") { startLocal(); return; }
-    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-    $("#appView").hidden = true;
-    sb.auth.onAuthStateChange((event, session) => {
-      // Не вызываем запросы к базе прямо внутри колбэка: так советует supabase-js.
-      setTimeout(() => { if (session && session.user) onSignedIn(session); else showLogin(); }, 0);
-    });
+  async function boot() {
+    startLocal();
+    let saved = null;
+    try { saved = localStorage.getItem(PASS_KEY); } catch (e) { /* storage blocked */ }
+    if (saved && (await unlock(saved, false, true))) return;
+    $("#unlockPanel").hidden = false;
+    render();
   }
   boot();
 })();
