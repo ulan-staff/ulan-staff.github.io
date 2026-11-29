@@ -152,6 +152,13 @@ a.tg.user-link:hover { text-decoration: underline; }
 .pill.ok { background: var(--surface-2); color: var(--muted); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); }
+.trash { border: 0; width: 28px; height: 28px; border-radius: 7px; display: inline-grid; place-items: center; cursor: pointer; background: var(--bad-soft); color: var(--bad); flex: none; }
+.trash:hover { background: var(--bad); color: var(--surface); }
+.trash svg { width: 15px; height: 15px; }
+.btn.danger-solid { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+.btn.danger-solid:hover { filter: brightness(1.08); }
+.removed-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.removed-list .item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border: 1px dashed var(--line); border-radius: 8px; font-size: 13px; }
 
 /* reports */
 .reports { display: grid; gap: 8px; }
@@ -773,7 +780,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
   function botStaffCard(s, rs) {
     const r = s.row, t = totalsFor(s.id, rs);
     return h("article", { class: "card" + (r.cls === "warn" || r.cls === "bad" ? " missing" : "") },
-      h("div", { class: "card-head" }, chip(s.prefix), h("span", { style: "margin-left:auto" }, h("span", { class: "pill " + pillCls(r.cls), text: r.status }))),
+      h("div", { class: "card-head" }, chip(s.prefix), h("span", { style: "margin-left:auto" }, h("span", { class: "pill " + pillCls(r.cls), text: r.status })), trashBtn(r)),
       h("div", { class: "who" },
         h("div", { class: "nick" }, nickNode(s)),
         tgUrl(s)
@@ -845,9 +852,16 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     }
     const orphans = sortStaff(state.staff.filter((s) => !known.has(s.prefix)));
     if (orphans.length) groups.push(["", orphans]);
+    const removed = (state.activity && state.activity.removedRows) || [];
     host.replaceChildren(...groups.map(([name, members]) => h("div", { class: "view", style: "gap:10px" },
       h("div", { class: "group-title" }, chip(name), h("span", { class: "n", text: `${members.length} чел.` })),
-      h("div", { class: "staff-grid" }, members.map((s) => staffCard(s, rs))))));
+      h("div", { class: "staff-grid" }, members.map((s) => staffCard(s, rs))))),
+      removed.length ? h("div", { class: "panel" },
+        h("b", { text: `Убраны с сайта (${removed.length})` }),
+        h("div", { class: "src", text: "В боте они остаются. Убраны только в этом браузере, вернуть можно в любой момент." }),
+        h("div", { class: "removed-list" }, removed.map((r) => h("span", { class: "item" },
+          r.username ? "@" + r.username : r.name || "ID " + r.id,
+          h("button", { type: "button", class: "btn small ghost", onclick: () => restorePerson(r), text: "Вернуть" }))))) : null);
   }
 
   function renderReportFilters() {
@@ -982,7 +996,8 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
         h("td", { class: "st", "data-label": "Статус" }, h("span", { class: "pill " + (r.cls === "dir" ? "na" : r.cls === "low" ? "ok" : r.cls), text: r.status })),
         h("td", { class: "n pay", "data-label": "Зарплата", "data-id": r.id, text: "—" }),
         h("td", { class: "wide" }, r.cls === "dir" ? null
-          : h("button", { type: "button", class: "btn small", onclick: () => openMessageSheet(r), text: "Написать" })));
+          : h("div", { style: "display:flex;gap:6px;align-items:center" },
+              h("button", { type: "button", class: "btn small", onclick: () => openMessageSheet(r), text: "Написать" }), trashBtn(r))));
     }));
     const list = (title, items, fmt) => h("div", {}, h("b", { text: title }), items.length ? h("ul", {}, items.map((x) => h("li", { text: fmt(x) }))) : h("div", { class: "src", text: "нет" }));
     $("#actNotes").replaceChildren(
@@ -1272,9 +1287,57 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     const names = roles.map((r) => ROLE_PREFIX[r] || r);
     return names.sort((a, b) => prefixRank(a) - prefixRank(b))[0] || "";
   }
+  /* ---------- remove from the site (the bot itself is not touched) ---------- */
+  const REMOVED_KEY = "ulan-staff-removed-v1";
+  let removedIds = new Set();
+  try { removedIds = new Set(JSON.parse(localStorage.getItem(REMOVED_KEY) || "[]").map(String)); } catch (e) { /* storage blocked */ }
+  let lastDoc = null;
+  function saveRemoved() {
+    try { localStorage.setItem(REMOVED_KEY, JSON.stringify([...removedIds])); }
+    catch (e) { toast("Браузер не дал запомнить: после перезагрузки человек снова появится."); }
+  }
+  function trashIcon() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    for (const d of ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"]) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
+    return svg;
+  }
+  function trashBtn(r) {
+    if (r.cls === "dir") return null;
+    const who = r.username ? "@" + r.username : r.name || "сотрудника";
+    return h("button", { type: "button", class: "trash", title: "Удалить с сайта", "aria-label": "Удалить с сайта " + who, onclick: () => openRemoveSheet(r) }, trashIcon());
+  }
+  function openRemoveSheet(r) {
+    const who = r.username ? "@" + r.username : r.name || "ID " + r.id;
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Удалить с сайта" },
+      h("div", { class: "sheet-head" }, h("h2", { text: "Удалить с сайта?" }), h("button", { type: "button", class: "btn ghost", onclick: closeSheet, text: "Отмена" })),
+      h("div", {}, h("div", { style: "font-weight:700;font-size:16px", text: who }), h("div", { class: "src", text: `${r.roles.map((t) => ROLE_PREFIX[t] || t).join(", ")} · ${r.status}` })),
+      h("div", { class: "src", text: "Человек пропадёт из состава, активности, зарплат и отчётов на этом сайте. В боте он останется. Вернуть можно внизу вкладки «Состав»." }),
+      h("div", { class: "sheet-actions" },
+        h("button", { type: "button", class: "btn", onclick: closeSheet, text: "Отмена" }),
+        h("button", { type: "button", class: "btn danger-solid", onclick: () => { closeSheet(); removePerson(r); }, text: "Да, удалить" })));
+    openSheet(sheet);
+  }
+  function removePerson(r) {
+    removedIds.add(String(r.id)); saveRemoved();
+    if (lastDoc) applyBotData(lastDoc);
+    render();
+    toast((r.username ? "@" + r.username : r.name || "Сотрудник") + " удалён с сайта.");
+  }
+  function restorePerson(r) {
+    removedIds.delete(String(r.id)); saveRemoved();
+    if (lastDoc) applyBotData(lastDoc);
+    render();
+    toast((r.username ? "@" + r.username : r.name || "Сотрудник") + " возвращён.");
+  }
+
   function applyBotData(doc) {
     const a = normActivity(doc);
     if (!a) throw new Error("bad_doc");
+    lastDoc = doc;
+    a.removedRows = a.rows.filter((r) => removedIds.has(r.id));
+    a.rows = a.rows.filter((r) => !removedIds.has(r.id));
     state.activity = a;
     state.botStaff = a.rows.map((r) => ({ id: "bot-" + r.id, nick: r.name || r.username || r.id, username: r.username, prefix: rolePrefix(r.roles), bot: true, row: r }));
     rebuildStaff();
