@@ -477,7 +477,8 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     try { const raw = localStorage.getItem(LS_KEY); if (raw) { const d = JSON.parse(raw); state.localStaff = (d.staff || []).filter((x) => !String(x.id).startsWith("bot-")); rebuildStaff(); state.reports = d.reports || []; state.prefixes = d.prefixes || null; } } catch (e) { /* storage blocked */ }
   }
   function saveLocal() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify({ staff: state.localStaff, reports: state.reports, prefixes: state.prefixes })); } catch (e) { /* storage blocked */ }
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ staff: state.localStaff, reports: state.reports, prefixes: state.prefixes })); }
+    catch (e) { throw { code: "quota_exceeded" }; }  // пусть run() покажет ошибку, а не «сохранено»
   }
 
   const store = {
@@ -503,7 +504,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     catch (e) {
       const c = e && e.code;
       if (c === "invalid_argument") { state.readOnly = true; render(); toast("Запись не прошла: у вас доступ только на просмотр."); }
-      else if (c === "quota_exceeded") toast("Хранилище заполнено. Удалите старые отчёты и попробуйте снова.");
+      else if (c === "quota_exceeded") toast("Браузер не дал сохранить: память переполнена или запрещена. Удали старые отчёты или открой сайт не в приватном режиме.");
       else toast("Не удалось сохранить. Проверьте связь и попробуйте ещё раз.");
       return false;
     }
@@ -745,7 +746,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     if (list.some((p) => p.name === keep)) sel.value = keep;
     $("#prefixList").replaceChildren(...list.map((p, i) => {
       const c = chip(p.name);
-      const inUse = state.staff.some((s) => s.prefix === p.name);
+      const inUse = state.staff.some((s) => s.prefix === p.name) || Object.values(ROLE_PREFIX).includes(p.name);  // роли из бота не удаляем
       if (i > 0) c.prepend(h("button", { type: "button", title: "Поднять выше", "aria-label": `Поднять «${p.name}» выше`, text: "↑", disabled: state.readOnly,
         onclick: () => { const l = [...list]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; run(() => store.setPrefixes(l)); } }));
       c.append(h("button", { type: "button", title: inUse ? "Префикс занят сотрудниками" : list.length < 2 ? "Нужен хотя бы один префикс" : "Удалить префикс", "aria-label": `Удалить префикс «${p.name}»`, text: "×", disabled: inUse || list.length < 2 || state.readOnly,
@@ -1114,10 +1115,15 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     return enc;
   }
   async function decryptDoc(enc, pass) {
+    if (!window.crypto || !crypto.subtle) throw new Error("no_crypto");
+    let salt, iv, ct;
+    try { salt = b64(enc.salt); iv = b64(enc.iv); ct = b64(enc.ct); } catch (e) { throw new Error("bad_format"); }
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(enc.salt), iterations: enc.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(enc.iv) }, key, b64(enc.ct));
-    return JSON.parse(new TextDecoder().decode(pt));
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: enc.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    let pt;
+    try { pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct); }
+    catch (e) { throw new Error(e && e.name === "OperationError" ? "wrong_pass" : "bad_format"); }  // только провал AES-GCM означает неверный пароль
+    try { return JSON.parse(new TextDecoder().decode(pt)); } catch (e) { throw new Error("bad_format"); }
   }
   function rolePrefix(roles) {
     const names = roles.map((r) => ROLE_PREFIX[r] || r);
@@ -1136,8 +1142,7 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     if (!silent) { err.hidden = true; btn.disabled = true; btn.textContent = "Открываю…"; }
     try {
       const enc = await fetchEnc();
-      let doc;
-      try { doc = await decryptDoc(enc, pass); } catch (e) { throw new Error("wrong_pass"); }
+      const doc = await decryptDoc(enc, pass);
       applyBotData(doc);
       passphrase = pass;
       if (remember) { try { localStorage.setItem(PASS_KEY, pass); } catch (e) { /* storage blocked */ } }
@@ -1148,12 +1153,17 @@ legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform:
     } catch (e) {
       const m = e && e.message;
       if (!silent) {
-        err.textContent = m === "wrong_pass" ? "Неверный пароль." : m === "no_data" ? "Файл с данными пока не выложен. Попробуй через несколько минут." : !window.crypto || !crypto.subtle ? "Этот браузер не умеет расшифровывать данные. Открой сайт в Chrome, Safari или Firefox." : "Не удалось открыть данные. Обнови страницу.";
+        err.textContent = m === "wrong_pass" ? "Неверный пароль." : m === "no_data" ? "Файл с данными пока не выложен. Попробуй через несколько минут." : m === "no_crypto" ? "Этот браузер не умеет расшифровывать данные. Открой сайт в Chrome, Safari или Firefox." : "Файл с данными повреждён или не загрузился. Обнови страницу через пару минут.";
         err.hidden = false;
       } else if (m === "wrong_pass") {
-        try { localStorage.removeItem(PASS_KEY); } catch (e2) { /* ignore */ }
+        forgetPass();  // пароль сменили: убираем старые данные с экрана
+        $("#unlockErr").textContent = "Пароль сменился. Введи новый.";
+        $("#unlockErr").hidden = false;
+      } else if (!state.activity) {
         $("#unlockPanel").hidden = false;
-      }
+        $("#unlockErr").textContent = m === "no_data" ? "Файл с данными пока не выложен. Попробуй через несколько минут." : "Не удалось загрузить данные. Обнови страницу через пару минут.";
+        $("#unlockErr").hidden = false;
+      }  // при временной ошибке во время фонового обновления оставляем уже открытые данные
       return false;
     } finally {
       if (!silent) { btn.disabled = false; btn.textContent = "Открыть"; }
